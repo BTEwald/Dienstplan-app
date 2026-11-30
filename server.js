@@ -72,9 +72,10 @@ async function sync() {
   if (syncing) { again = true; return }
   syncing = true; setSync('saving');
   try {
-    const next = snapshot();
+    const next = snapshot(), before = SNAP;
     await push(SNAP, next);
     SNAP = next; setSync('ok');
+    if (typeof pushNotify === 'function') pushNotify(before, next);
   } catch (e) {
     console.error(e);
     setSync('err', e);
@@ -294,6 +295,7 @@ async function boot() {
     await loadAll();
     document.body.classList.remove('out');
     setRole(); render();
+    if (typeof pushCheck === 'function') pushCheck().then(() => pushHint());
   } catch (e) {
     console.error(e);
     if (e.code === 'NOMEMBER') { await SB.auth.signOut(); loginView('Diese E-Mail ist nicht (mehr) für die App freigeschaltet. Bitte beim Bundestrainer melden.') }
@@ -314,6 +316,10 @@ SB.auth.onAuthStateChange((ev) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh() });
 addEventListener('beforeunload', e => { if (syncing || syncTimer) { e.preventDefault(); e.returnValue = '' } });
-document.getElementById('logout').onclick = async () => { if (confirm('Abmelden?')) await SB.auth.signOut() };
+document.getElementById('logout').onclick = async () => {
+  if (!confirm('Abmelden?')) return;
+  if (typeof pushOff === 'function') await pushOff(true);
+  await SB.auth.signOut();
+};
 
 boot();

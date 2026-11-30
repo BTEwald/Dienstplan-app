@@ -7,6 +7,7 @@ Urlaubsanträge (Bw-2050) stellen und die wöchentliche Zimmereinteilung ansehen
 - **Verbindung zur Datenbank:** `server.js` (Login per E-Mail-Link, Laden und Speichern)
 - **Zugangsdaten:** `config.js`. Hier stehen nur die öffentliche Projekt-Adresse und der publishable Key.
 - **Datenbank:** `supabase/*.sql`, in Nummernreihenfolge im Supabase SQL Editor ausführen
+- **Mitteilungen:** `push.js` (Glocke, Anmelden fürs Handy), `sw.js` (zeigt Mitteilungen an) und die Edge Function `supabase/functions/push` (prüft und verschickt). Die Schlüssel dafür erzeugt die Funktion selbst; sie liegen nur in Supabase.
 
 ## Datenschutz
 
