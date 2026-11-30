@@ -232,6 +232,7 @@ function setSync(st, e) {
 function friendly(e) {
   const m = (e && (e.message || e.error_description)) || String(e || '');
   if (/rate limit|429|seconds/i.test(m)) return 'Zu viele Versuche. Bitte ein paar Minuten warten.';
+  if (/error sending.*email/i.test(m)) return 'Die Mail konnte gerade nicht verschickt werden. Bitte in ein paar Minuten nochmal versuchen; klappt es dann immer noch nicht, dem Bundestrainer Bescheid geben.';
   if (/Database error|nicht für die Trainingsplan-App freigeschaltet|signups not allowed/i.test(m))
     return 'Diese E-Mail ist nicht freigeschaltet. Bitte beim Bundestrainer melden.';
   if (/duplicate key.*email|members_email/i.test(m)) return 'Diese E-Mail ist schon bei einer anderen Person eingetragen.';
