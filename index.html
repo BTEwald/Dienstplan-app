@@ -220,7 +220,7 @@ button.okb{color:var(--ok);font-weight:600}
 .bw .s{position:absolute;height:0;border-top:.2cqw solid #000}
 .bwpage{page:bw}
 @page bw{size:A4 portrait;margin:0}
-@page{size:A4 landscape;margin:10mm}
+@page{size:A4 landscape;margin:8mm}
 @media print{
   header,main,.demo{display:none!important}
   #print{display:block}
@@ -229,7 +229,8 @@ button.okb{color:var(--ok);font-weight:600}
   body{background:#fff}
   .ppage{page-break-after:always;display:flex;justify-content:center}
   .ppage:last-child{page-break-after:auto}
-  .ppage .xform{zoom:.66}
+  .ppage .xform{zoom:.6}
+  .ppage{break-inside:avoid;page-break-inside:avoid;overflow:hidden}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media (max-width:860px){
