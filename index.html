@@ -227,10 +227,10 @@ button.okb{color:var(--ok);font-weight:600}
   .bwpage{display:block;page-break-after:always}
   .bwpage .bw{width:210mm;max-width:none;box-shadow:none;margin:0}
   body{background:#fff}
-  .ppage{page-break-after:always;display:flex;justify-content:center}
+  .ppage{page-break-after:always;display:flex;justify-content:center;align-items:flex-start;width:280mm;height:192mm;overflow:hidden}
   .ppage:last-child{page-break-after:auto}
   .ppage .xform{zoom:.6}
-  .ppage{break-inside:avoid;page-break-inside:avoid;overflow:hidden}
+  .ppage{break-inside:avoid;page-break-inside:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media (max-width:860px){
@@ -680,7 +680,12 @@ async function exportExcel(ids){
     const JSZip=await loadZip(),z=new JSZip();for(const id of ids)z.file(fileBase(ath(id))+'.xlsx',await buildXlsx(id));
     saveBlob(await z.generateAsync({type:'blob',compression:'DEFLATE'}),`Trainingspläne ${monthTag()} SportFGrpBw.zip`)}catch(e){alert(e.message)}}
 function exportPdf(ids){const old=document.title;document.title=ids.length===1?fileBase(ath(ids[0])):`Trainingspläne ${monthTag()}`;
-  $('#print').innerHTML=ids.map(id=>`<div class="ppage">${formHTML(id)}</div>`).join('');window.print();setTimeout(()=>document.title=old,500)}
+  $('#print').innerHTML=ids.map(id=>`<div class="ppage">${formHTML(id)}</div>`).join('');fitPrint();window.print();setTimeout(()=>document.title=old,500)}
+// Jeden Plan so verkleinern, dass er sicher auf eine A4-Seite quer passt (280×192 mm)
+function fitPrint(){const mm=96/25.4,W=280*mm,H=192*mm;
+  document.querySelectorAll('#print .ppage .xform').forEach(t=>{const b=document.createElement('div');b.style.cssText='position:absolute;left:-99999px;top:0;visibility:hidden';
+    const c=t.cloneNode(true);c.style.zoom=1;b.appendChild(c);document.body.appendChild(b);const w=c.offsetWidth,h=c.offsetHeight;b.remove();
+    if(w&&h)t.style.zoom=Math.min(1,W/w,H/h)*.97})}
 
 // ---------- Export an Bundeswehr ----------
 function exportView(){
