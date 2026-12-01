@@ -101,7 +101,7 @@ function leaveMailText(l) {
   const subject = `Urlaubsantrag ${full(a)}, ${LTYPES[l.type].t}, ${rangeShort(l.from, l.to)}`;
   const body = me ? `Hallo,\n\nim Anhang finden Sie meinen Urlaubsantrag.\n\nEs ist mit dem Bundestrainer abgeklärt.\n\nLiebe Grüße\n${full(a)}`
     : `Hallo,\n\nim Anhang finden Sie den Urlaubsantrag von ${full(a)}.\n\nEr ist mit mir als Bundestrainer abgeklärt.\n\nLiebe Grüße`;
-  return { subject, body: body.trim() };
+  return { to: (S.urlaubMail || '').trim(), subject, body: body.trim() };
 }
 const leaveCanShare = f => !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
 function leaveDownload(f) {
@@ -125,11 +125,22 @@ function leaveSave(l) {
 function leaveMail(l) {
   try {
     const f = leaveFile(l), m = leaveMailText(l);
+    if (m.to) copyText(m.to); // Teilen-Menü kann keinen Empfänger setzen → Adresse liegt zum Einfügen bereit
     if (leaveCanShare(f)) return navigator.share({ files: [f], title: m.subject, text: m.body }).catch(leaveShareErr);
     leaveDownload(f);
     setTimeout(() => {
-      alert(`Die PDF „${f.name}“ ist jetzt in deinen Downloads.\n\nGleich öffnet sich dein Mail-Programm mit Betreff und Text. Bitte trag die Empfänger-Adresse ein und häng die PDF an (Büroklammer).`);
-      location.href = `mailto:?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+      alert(`Die PDF „${f.name}“ ist jetzt in deinen Downloads.\n\nGleich öffnet sich dein Mail-Programm mit Betreff und Text. ${m.to ? 'Empfänger ist schon eingetragen. ' : 'Bitte trag die Empfänger-Adresse ein und '}${m.to ? 'Bitte häng' : 'häng'} die PDF an (Büroklammer).`);
+      location.href = `mailto:${encodeURIComponent(m.to).replace(/%40/g, '@')}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
     }, 400);
   } catch (e) { leaveShareErr(e) }
+}
+
+// Text in die Zwischenablage, synchron (damit das Teilen-Menü danach noch aufgehen darf)
+function copyText(t) {
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy') } catch { }
+  ta.remove();
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => { });
 }

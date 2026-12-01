@@ -40,7 +40,7 @@ function commentRow(c, day, plan_id) {
 const leaveRow = l => ({ id: l.id, member_id: l.aid, type: l.type, from_date: l.from, to_date: l.to || l.from,
   days: +l.days || null, status: l.status, data: l });
 const fileRow = f => ({ id: f.id, week_start: f.from, to_date: f.to, title: f.title || '', file_path: f.path || `${f.id}.pdf` });
-const SETTINGS = ['cats', 'templates', 'deadline', 'trainer', 'einheit', 'standort'];
+const SETTINGS = ['cats', 'templates', 'deadline', 'trainer', 'einheit', 'standort', 'urlaubMail'];
 
 // Aktueller Stand als vergleichbare Zeilen
 function snapshot() {

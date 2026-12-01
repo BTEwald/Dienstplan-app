@@ -171,6 +171,7 @@ button.okb{color:var(--ok);font-weight:600}
 .sigpad canvas{display:block;width:100%;height:150px;cursor:crosshair}
 .sigpad .base{position:absolute;left:8%;right:8%;bottom:34px;border-top:1px dashed #b9bec6;pointer-events:none}
 .sigpad .ph{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:#8a9099;pointer-events:none}
+.lvto{margin-top:10px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:14px}.lvto b{overflow-wrap:anywhere}.lvto button{margin-left:auto}
 .bw .sig{position:absolute;overflow:visible}
 .lform details{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .lform summary{cursor:pointer;font-weight:600}
@@ -795,7 +796,11 @@ function trainerLeave(){const open=S.leaves.filter(l=>l.status==='beantragt'),re
   <div class="card side"><h3>Urlaub ${y} <span class="mute" style="font-weight:400">(Erholungsurlaub)</span></h3>
   <table class="ktab"><tr><th>Sportler</th><th>Genommen</th><th>Beantragt</th></tr>
   ${S.athletes.map(a=>{const k=konto(a,y);return`<tr><td>${esc(full(a))}</td><td><b>${k.t}</b></td><td>${k.pe||'–'}</td></tr>`}).join('')}</table>
-  <div class="mute" style="font-size:12px;margin-top:6px">Tage Erholungsurlaub im Jahr. „Beantragt“ = noch nicht genehmigt. Nur zur Übersicht, ohne Grenze.</div></div></div>`}
+  <div class="mute" style="font-size:12px;margin-top:6px">Tage Erholungsurlaub im Jahr. „Beantragt“ = noch nicht genehmigt. Nur zur Übersicht, ohne Grenze.</div>
+  <h3 style="margin-top:18px">Genehmigte Anträge gehen an</h3>
+  <input id="umail" type="email" value="${esc(S.urlaubMail||'')}" placeholder="E-Mail-Adresse der Dienststelle" style="width:100%">
+  <div class="mute" style="font-size:12px;margin-top:6px">Steht bei „Per E-Mail senden“ als Empfänger in der Mail der Sportler.</div></div></div>`}
+function bindTrainerLeave(){bindLeaveCards();const m=$('#umail');m.onchange=()=>{S.urlaubMail=m.value.trim();save()}}
 // Sportler: eigene Anträge
 function athleteLeave(){const a=ath(V.aid),y=V.month.slice(0,4),k=konto(a,y),mine=leaveSort(S.leaves.filter(l=>l.aid===a.id));
   return`<div class="row"><div><h2>Dein Urlaub</h2><div class="mute">Erholungsurlaub ${y}</div></div><span class="spacer"></span><button class="primary big" id="lnew">+ Urlaub beantragen</button></div>
@@ -894,13 +899,15 @@ function leaveView(){const l=leaveById(V.lid),a=ath(l.aid),tr=V.role==='trainer'
   return`<button class="back" id="lvback">← Zurück</button>
   <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}</h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050, automatisch ausgefüllt</div></div><span class="spacer"></span>${lpill(l.status)}</div>
   ${can?`<div class="row lvact" style="margin-top:10px"><button class="primary" id="lmail">📧 Per E-Mail senden</button><button id="lpdf">PDF speichern</button></div>
-  <div class="mute" style="font-size:12.5px;margin-top:6px">${tr?'':'Der Bundestrainer hat zugestimmt. '}„Per E-Mail senden“ hängt die PDF direkt an eine Mail an, die Empfänger-Adresse trägst du selbst ein. Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>
+  ${S.urlaubMail?`<div class="card lvto"><span class="mute">Geht an:</span> <b>${esc(S.urlaubMail)}</b> <button id="lcopy">Adresse kopieren</button></div>`:''}
+  <div class="mute" style="font-size:12.5px;margin-top:6px">${tr?'':'Der Bundestrainer hat zugestimmt. '}„Per E-Mail senden“ hängt die PDF direkt an eine Mail an.${S.urlaubMail?' Am Handy trägt das Teilen-Menü die Adresse nicht selbst ein: Sie ist beim Tippen schon kopiert, in der Mail bei „An:“ einfach einfügen.':' Die Empfänger-Adresse trägst du selbst ein.'} Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>
   ${!a.sig?`<div class="miss">${tr?`${esc(a.vorname)} hat noch nicht unterschrieben (geht im Profil), deshalb steht nur der Name im Formular.`:'Du hast noch nicht unterschrieben: unter „Profil“ einmal unterschreiben, dann steht deine Unterschrift automatisch im Formular.'}</div>`:''}`
   :`<div class="banner k-frei" style="margin-top:10px">Sobald der Bundestrainer zugestimmt hat, kannst du den Antrag hier als PDF speichern und per E-Mail verschicken.</div>`}
   ${bwForm(l)}`}
 function bindLeaveView(){$('#lvback').onclick=()=>{V.screen=V.back||(V.role==='trainer'?'leave':'athlete');render();scrollTo(0,0)};
   const p=$('#lpdf');if(p)p.onclick=()=>leaveSave(leaveById(V.lid));
-  const m=$('#lmail');if(m)m.onclick=()=>leaveMail(leaveById(V.lid))}
+  const m=$('#lmail');if(m)m.onclick=()=>leaveMail(leaveById(V.lid));
+  const c=$('#lcopy');if(c)c.onclick=()=>{copyText(S.urlaubMail);c.textContent='✓ Kopiert';setTimeout(()=>c.textContent='Adresse kopieren',1800)}}
 
 // ---------- Zimmer ----------
 const person=id=>ath(id)||S.guests.find(g=>g.id===id);
@@ -1136,7 +1143,7 @@ function render(){
     else{app.innerHTML=athleteNav()+okMsg+athleteView();bindAthlete()}}
   else if(V.screen==='edit'){app.innerHTML=trainerEdit();bindEdit();bindFill()}
   else if(V.screen==='export'){app.innerHTML=exportView();bindExport();fitForm()}
-  else if(V.screen==='leave'){app.innerHTML=trainerLeave();bindLeaveCards()}
+  else if(V.screen==='leave'){app.innerHTML=trainerLeave();bindTrainerLeave()}
   else if(V.screen==='rooms'){app.innerHTML=trainerRooms();bindRooms()}
   else{V.screen='overview';app.innerHTML=trainerNav()+overviewScreen();bindOverview();bindTeam()}
   bindNav();
