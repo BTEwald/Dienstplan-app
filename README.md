@@ -8,6 +8,7 @@ Urlaubsanträge (Bw-2050) stellen und die wöchentliche Zimmereinteilung ansehen
 - **Zugangsdaten:** `config.js`. Hier stehen nur die öffentliche Projekt-Adresse und der publishable Key.
 - **Datenbank:** `supabase/*.sql`, in Nummernreihenfolge im Supabase SQL Editor ausführen
 - **Mitteilungen:** `push.js` (Glocke, Anmelden fürs Handy), `sw.js` (zeigt Mitteilungen an) und die Edge Function `supabase/functions/push` (prüft und verschickt). Die Schlüssel dafür erzeugt die Funktion selbst; sie liegen nur in Supabase.
+- **Urlaubsantrag als PDF:** `bwpdf.js` baut das Formular Bw-2050 als echte PDF-Datei (Scan + Text + Unterschrift, ohne Bibliothek). Genehmigte Anträge kann der Sportler speichern oder per „Teilen“ direkt als Mail-Anhang verschicken. Die Unterschrift zeichnet er einmal im Profil; sie liegt als Strichzüge in `members.extra.sig`.
 
 ## Datenschutz
 

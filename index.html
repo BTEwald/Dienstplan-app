@@ -167,6 +167,11 @@ button.okb{color:var(--ok);font-weight:600}
 .lform input[type=date]{min-height:36px}
 .types{display:flex;flex-wrap:wrap;gap:6px}
 .types button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.sigpad{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:4px;touch-action:none;overflow:hidden}
+.sigpad canvas{display:block;width:100%;height:150px;cursor:crosshair}
+.sigpad .base{position:absolute;left:8%;right:8%;bottom:34px;border-top:1px dashed #b9bec6;pointer-events:none}
+.sigpad .ph{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:#8a9099;pointer-events:none}
+.bw .sig{position:absolute;overflow:visible}
 .lform details{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .lform summary{cursor:pointer;font-weight:600}
 .err{color:var(--bad);font-weight:600;margin-top:8px}
@@ -750,11 +755,11 @@ function bindNav(){
 // Überschneidungen mit Lehrgängen/Wettkämpfen im Dienstplan
 function leaveConflicts(l){const out=[];dateRange(l.from,l.to).forEach(d=>{const p=S.plans[l.aid+'|'+d.slice(0,7)],e=p&&p.days[d];if(!e)return;
   const s=[e.vm,e.nm].find(x=>x&&x.m&&['lehrgang','wettkampf'].includes(kindOf(x.m)));if(s)out.push(`${DOW[dow(d)]} ${fmt(d)} ${s.m}${s.o?' · '+s.o:''}`)});return out}
-const missingData=a=>[['dg','Dienstgrad'],['pk','Personenkennziffer'],['bwstatus','Status (FWDL/SAZ/BS)']].filter(([k])=>!a[k]).map(x=>x[1]);
+const missingData=a=>[['dg','Dienstgrad'],['pk','Personenkennziffer'],['bwstatus','Status (FWDL/SAZ/BS)'],['sig','Unterschrift']].filter(([k])=>!a[k]).map(x=>x[1]);
 const leaveDays=(aid,y,sts)=>S.leaves.filter(l=>l.aid===aid&&l.type==='erholung'&&sts.includes(l.status)&&l.from.startsWith(y)).reduce((s,l)=>s+(+l.days||0),0);
 function konto(a,y){const an=+a.anspruch||0,t=leaveDays(a.id,y,['genehmigt','weitergeleitet']),pe=leaveDays(a.id,y,['beantragt']);return{an,t,pe,rest:an-t}}
 function leaveCard(l,trainer){const a=ath(l.aid),T=LTYPES[l.type],open=l.status==='beantragt';
-  const cf=trainer&&open?leaveConflicts(l):[],miss=open?missingData(a):[];
+  const cf=trainer&&open?leaveConflicts(l):[],miss=open||leaveDone(l)?missingData(a):[];
   return`<div class="card lv"><div class="row">${trainer?`<b style="font-size:15px">${esc(full(a))}</b>`:`<b>${esc(T.t)}</b>`}<span class="spacer"></span>${lpill(l.status)}</div>
   ${trainer?`<div class="mute" style="font-size:13px">${esc(T.t)}</div>`:''}
   <div class="when">${rangeLong(l.from,l.to)} <span>· ${l.days} ${l.type==='sonder_ohne'?'Kalendertage':l.days==1?'Arbeitstag':'Arbeitstage'}</span></div>
@@ -765,7 +770,7 @@ function leaveCard(l,trainer){const a=ath(l.aid),T=LTYPES[l.type],open=l.status=
   ${miss.length?`<div class="miss">Fürs Formular fehlt noch: ${miss.join(', ')}${trainer?' (trägt der Sportler unter „Profil“ ein)':''}</div>`:''}
   ${trainer&&open?`<input data-ln="${l.id}" placeholder="Antwort an ${esc(a.vorname)} (optional, bei Ablehnung bitte Grund)" style="width:100%;margin-top:10px">
     <div class="row" style="margin-top:8px"><button class="primary" data-lok="${l.id}">✓ Genehmigen</button><button data-lno="${l.id}">✗ Ablehnen</button></div>`:''}
-  <div class="row" style="margin-top:10px"><button data-lf="${l.id}">${trainer&&l.status==='genehmigt'?'Formular ansehen / PDF':'Formular ansehen'}</button>
+  <div class="row" style="margin-top:10px">${!trainer&&leaveDone(l)?`<button class="primary" data-lmail="${l.id}">📧 Per E-Mail senden</button>`:''}<button data-lf="${l.id}">${trainer&&l.status==='genehmigt'||!trainer&&leaveDone(l)?'Formular ansehen / PDF':'Formular ansehen'}</button>
     ${trainer&&l.status==='genehmigt'?`<button class="primary" data-lsent="${l.id}">Als „an Bundeswehr weitergeleitet“ markieren</button>`:''}
     ${!trainer&&open?`<button data-ldel="${l.id}">Antrag zurückziehen</button>`:''}</div></div>`}
 function approveLeave(l,note){const a=ath(l.aid),label=LTYPES[l.type].plan,touched=new Set();
@@ -775,6 +780,7 @@ function approveLeave(l,note){const a=ath(l.aid),label=LTYPES[l.type].plan,touch
   event(`${LTYPES[l.type].short||LTYPES[l.type].t} von ${full(a)} (${rangeShort(l.from,l.to)}) genehmigt und in den Dienstplan eingetragen`)}
 function bindLeaveCards(){
   const go=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{fn(leaveById(Object.values(b.dataset)[0]));save();render()});
+  document.querySelectorAll('[data-lmail]').forEach(b=>b.onclick=()=>leaveMail(leaveById(b.dataset.lmail)));
   go('[data-lf]',l=>{V.lid=l.id;V.back=V.screen;V.screen='lview';scrollTo(0,0)});
   go('[data-lok]',l=>{approveLeave(l,(document.querySelector(`[data-ln="${l.id}"]`)?.value||'').trim())});
   go('[data-lno]',l=>{l.status='abgelehnt';l.note=(document.querySelector(`[data-ln="${l.id}"]`)?.value||'').trim();l.decided=now();event(`Urlaubsantrag von ${full(ath(l.aid))} (${rangeShort(l.from,l.to)}) abgelehnt`)});
@@ -845,40 +851,56 @@ function bindLeaveNew(){const f=V.lf,q=id=>document.getElementById(id);
     V.screen='athlete';V.atab='urlaub';save();render();scrollTo(0,0)}}
 // Formular Bw-2050 – Vorlage ist dein Scan, die Felder werden darübergelegt (Maße in pt wie im Original-PDF)
 const BW_W=599.04,BW_H=837.12;
-const bwT=(x,y,fs,txt,css='')=>`<span class="f" style="left:${x/BW_W*100}%;top:${y/BW_H*100}%;font-size:${fs/BW_W*100}cqw;${css}">${txt}</span>`;
-const bwC=(x,cy,fs,txt,css)=>bwT(x,cy-.645*fs,fs,txt,css); // y = Mitte der Großbuchstaben
-const bwX=(cx,cy)=>bwC(cx-3.4,cy,10,'X');
-const bwLine=(x1,x2,y)=>`<span class="s" style="left:${x1/BW_W*100}%;width:${(x2-x1)/BW_W*100}%;top:${y/BW_H*100}%"></span>`;
-function bwForm(l){const a=ath(l.aid);let h='';
-  h+=bwC(68,39.8,9.5,esc(`${a.name}, ${a.vorname}`))+bwC(324,39.4,9.5,esc(a.dg||''))+bwC(484,44.4,9.5,esc(a.pk||''));
-  h+=bwC(68,69.5,9.5,esc(a.einheit||S.einheit))+bwC(327,75,9.5,esc(a.bwstatus||''));
+// Jedes Feld einmal beschrieben: daraus wird die Ansicht (HTML) und die echte PDF-Datei (bwpdf.js)
+function bwItems(l){const a=ath(l.aid),it=[];
+  const T=(x,y,fs,txt,o={})=>it.push({k:'t',x,y,fs,txt:String(txt),...o});
+  const C=(x,cy,fs,txt,o)=>T(x,cy-.645*fs,fs,txt,o); // y = Mitte der Großbuchstaben
+  const X=(cx,cy)=>C(cx-3.4,cy,10,'X');
+  const L=(x1,x2,y)=>it.push({k:'l',x1,x2,y});
+  C(68,39.8,9.5,`${a.name}, ${a.vorname}`);C(324,39.4,9.5,a.dg||'');C(484,44.4,9.5,a.pk||'');
+  C(68,69.5,9.5,a.einheit||S.einheit);C(327,75,9.5,a.bwstatus||'');
   // fester Vorlagentext (steht im Original als Text über dem Scan)
-  h+=bwT(188.6,126.3,12,'<b>/ FvD</b>')+bwT(221.3,132.3,6,'<b>(Nichzutreffendes streichen)</b>');
-  h+=bwLine(67.8,423,479.5)+bwT(69,481.8,9.5,'4 Mit meiner Unterschrift bestätige ich, dass ich während des beantragten')+bwT(69.3,492.2,9.5,'    Zeitraumes zu keinen Diensten eingeteilt bin.');
+  T(188.6,126.3,12,'/ FvD',{b:1});T(221.3,132.3,6,'(Nichzutreffendes streichen)',{b:1});
+  L(67.8,423,479.5);T(69,481.8,9.5,'4 Mit meiner Unterschrift bestätige ich, dass ich während des beantragten');T(69.3,492.2,9.5,'    Zeitraumes zu keinen Diensten eingeteilt bin.');
   const ROW={erholung:133.6,fvd:133.6,sonder_mit:261.2,sonder_ohne:279.2,heimfahrt:296.4},y=ROW[l.type];
-  if(l.type==='erholung'||l.type==='fvd'){h+=bwX(75.8,133.1)+(l.type==='erholung'?bwLine(195,218.5,133.4):bwLine(90,184.6,133.4))}
-  if(l.type.startsWith('sonder'))h+=bwX(75.8,244.9)+bwX(97.1,y);
-  if(l.type==='heimfahrt')h+=bwX(75.8,296.4);
-  h+=bwC(343,y,11,rangeShort(l.from,l.to))+bwC(479,y,8.5,String(l.days));
-  if(l.verpf==='nein')h+=bwX(75.8,343.7);
-  if(l.verpf==='ja')h+=bwC(128,358,9,rangeShort(l.from,l.to));
-  if(l.vertretung)h+=bwC(404,360,9.5,esc(l.vertretung));
-  if(l.anschrift)h+=bwC(71,397,9.5,esc(l.anschrift));
-  if(l.grund)h+=bwT(71,440,9.5,esc(l.grund),'white-space:normal;width:58%');
+  if(l.type==='erholung'||l.type==='fvd'){X(75.8,133.1);l.type==='erholung'?L(195,218.5,133.4):L(90,184.6,133.4)}
+  if(l.type.startsWith('sonder')){X(75.8,244.9);X(97.1,y)}
+  if(l.type==='heimfahrt')X(75.8,296.4);
+  C(343,y,11,rangeShort(l.from,l.to));C(479,y,8.5,String(l.days));
+  if(l.verpf==='nein')X(75.8,343.7);
+  if(l.verpf==='ja')C(128,358,9,rangeShort(l.from,l.to));
+  if(l.vertretung)C(404,360,9.5,l.vertretung);
+  if(l.anschrift)C(71,397,9.5,l.anschrift);
+  if(l.grund)T(71,440,9.5,l.grund,{w:.58*BW_W});
   const[cy,cm,cd]=(l.createdDate||iso(new Date())).split('-');
-  h+=bwT(71,548,8,esc(`${cd}.${cm}.${cy.slice(2)}      ${l.ort||''}      ${a.vorname.charAt(0)}.${a.name}`));
+  const sg=sigBox(a.sig);
+  T(71,548,8,`${cd}.${cm}.${cy.slice(2)}      ${l.ort||''}`+(sg?'':`      ${a.vorname.charAt(0)}.${a.name}`));
+  if(sg)it.push({k:'s',sig:a.sig,...sigFit(sg,182,524,108,32)}); // auf der Linie bei 558 pt, rechts von Datum und Ort
+  return it}
+// Unterschrift: Strichzüge im Feld 600×200 → {s:[[x,y,x,y,…],…]}
+function sigBox(sig){if(!sig||!sig.s||!sig.s.length)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  sig.s.forEach(st=>{for(let i=0;i<st.length;i+=2){x0=Math.min(x0,st[i]);x1=Math.max(x1,st[i]);y0=Math.min(y0,st[i+1]);y1=Math.max(y1,st[i+1])}});
+  return{x0,y0,w:Math.max(x1-x0,1),h:Math.max(y1-y0,1)}}
+function sigFit(b,x,y,W,H){const sc=Math.min(W/b.w,H/b.h);return{b,sc,x,y:y+H-b.h*sc,w:b.w*sc,h:b.h*sc}} // links unten ausgerichtet
+function sigPath(sig,b){return sig.s.map(st=>{let d=`M${st[0]-b.x0} ${st[1]-b.y0}`;if(st.length<4)return d+'h.1';for(let i=2;i<st.length;i+=2)d+=`L${st[i]-b.x0} ${st[i+1]-b.y0}`;return d}).join('')}
+function sigSVG(sig,css=''){const b=sigBox(sig);if(!b)return'';
+  return`<svg viewBox="-4 -4 ${b.w+8} ${b.h+8}" style="${css}" preserveAspectRatio="xMinYMax meet"><path d="${sigPath(sig,b)}" fill="none" stroke="#14245c" stroke-width="${Math.max(b.w,b.h*3)/110}" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+function bwForm(l){const P=v=>v/BW_W*100;
+  const h=bwItems(l).map(i=>i.k==='s'?sigSVG(i.sig,`position:absolute;left:${P(i.x)}%;top:${i.y/BW_H*100}%;width:${P(i.w)}%;height:${i.h/BW_H*100}%;overflow:visible`):i.k==='l'?`<span class="s" style="left:${P(i.x1)}%;width:${P(i.x2-i.x1)}%;top:${i.y/BW_H*100}%"></span>`
+    :`<span class="f" style="left:${P(i.x)}%;top:${i.y/BW_H*100}%;font-size:${P(i.fs)}cqw;${i.w?`white-space:normal;width:${P(i.w)}%;`:''}${i.b?'font-weight:700;':''}">${esc(i.txt)}</span>`).join('');
   return`<div class="bw"><img src="data:image/jpeg;base64,${BW_BG}" alt="Formular Bw-2050">${h}</div>`}
-function leaveView(){const l=leaveById(V.lid),a=ath(l.aid),tr=V.role==='trainer';
+const leaveDone=l=>['genehmigt','weitergeleitet'].includes(l.status);
+function leaveView(){const l=leaveById(V.lid),a=ath(l.aid),tr=V.role==='trainer',can=tr||leaveDone(l);
   return`<button class="back" id="lvback">← Zurück</button>
-  <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}</h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050, automatisch ausgefüllt</div></div><span class="spacer"></span>${lpill(l.status)}
-  ${tr?`<button class="primary" id="lpdf">PDF herunterladen</button>`:''}</div>
-  ${tr?`<div class="mute" style="font-size:12.5px;margin-top:6px">Es öffnet sich der Druckdialog → „Als PDF sichern“. Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>`:''}
-  <div id="lnote" class="banner k-urlaub" hidden><b>In dieser Vorschau ist der Download gesperrt.</b> In der echten App kommt hier die fertige PDF, genau wie das Formular unten.</div>
+  <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}</h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050, automatisch ausgefüllt</div></div><span class="spacer"></span>${lpill(l.status)}</div>
+  ${can?`<div class="row lvact" style="margin-top:10px"><button class="primary" id="lmail">📧 Per E-Mail senden</button><button id="lpdf">PDF speichern</button></div>
+  <div class="mute" style="font-size:12.5px;margin-top:6px">${tr?'':'Der Bundestrainer hat zugestimmt. '}„Per E-Mail senden“ hängt die PDF direkt an eine Mail an, die Empfänger-Adresse trägst du selbst ein. Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>
+  ${!a.sig?`<div class="miss">${tr?`${esc(a.vorname)} hat noch nicht unterschrieben (geht im Profil), deshalb steht nur der Name im Formular.`:'Du hast noch nicht unterschrieben: unter „Profil“ einmal unterschreiben, dann steht deine Unterschrift automatisch im Formular.'}</div>`:''}`
+  :`<div class="banner k-frei" style="margin-top:10px">Sobald der Bundestrainer zugestimmt hat, kannst du den Antrag hier als PDF speichern und per E-Mail verschicken.</div>`}
   ${bwForm(l)}`}
-function leavePdf(l){const a=ath(l.aid),old=document.title;document.title=`Urlaubsantrag ${rangeShort(l.from,l.to)} ${a.name} ${a.vorname}`;
-  $('#print').innerHTML=`<div class="bwpage">${bwForm(l)}</div>`;window.print();setTimeout(()=>document.title=old,500)}
 function bindLeaveView(){$('#lvback').onclick=()=>{V.screen=V.back||(V.role==='trainer'?'leave':'athlete');render();scrollTo(0,0)};
-  const p=$('#lpdf');if(p)p.onclick=()=>leavePdf(leaveById(V.lid))}
+  const p=$('#lpdf');if(p)p.onclick=()=>leaveSave(leaveById(V.lid));
+  const m=$('#lmail');if(m)m.onclick=()=>leaveMail(leaveById(V.lid))}
 
 // ---------- Zimmer ----------
 const person=id=>ath(id)||S.guests.find(g=>g.id===id);
@@ -1030,16 +1052,33 @@ function profileView(){const a=ath(V.aid),st=parseStatus(a.bwstatus),first=!a.pr
     <label class="f">Handynummer *</label><input id="p_tel" type="tel" value="${esc(a.tel||'')}" placeholder="z. B. 0170-1234567">
     <label class="f">Einheit/Teileinheit</label><input id="p_einheit" value="${esc(a.einheit||S.einheit)}">
     <label class="f">Wohnort <span class="mute">(für die Unterschrift im Urlaubsantrag)</span></label><input id="p_ort" value="${esc(a.ort||'')}">
+    <label class="f">Unterschrift <span class="mute">(einmal mit dem Finger oder der Maus, kommt dann automatisch in jeden Urlaubsantrag)</span></label>
+    <div class="sigpad"><canvas id="p_sig"></canvas><div class="base"></div><div class="ph" id="p_sigph">Hier unterschreiben</div></div>
+    <div class="row" style="margin-top:6px"><button id="p_sigclr">Unterschrift löschen</button></div>
     <div class="mute" style="font-size:12px;margin-top:8px">* Pflichtfelder</div>
     <div class="err" id="p_err"></div>
     <div class="row okbar" style="margin-top:10px"><button class="primary big" id="p_save">Speichern</button>${first&&!V.pback?'<button id="p_later">Später</button>':''}</div></div>`}
-function bindProfile(){const a=ath(V.aid),q=id=>document.getElementById(id);
+function sigPad(cv,init,ph){const W=600,H=200;let S=init&&init.s?init.s.map(x=>[...x]):[],cur=null;
+  const ctx=cv.getContext('2d'),fit=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;draw()};
+  const sc=()=>{const r=cv.getBoundingClientRect();return Math.min(r.width/W,r.height/H)},off=()=>{const r=cv.getBoundingClientRect(),k=sc();return[(r.width-W*k)/2,(r.height-H*k)/2]};
+  function draw(){const d=devicePixelRatio||1,k=sc(),[ox,oy]=off();ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.strokeStyle='#14245c';ctx.lineWidth=2.4;ctx.lineCap=ctx.lineJoin='round';
+    S.forEach(st=>{ctx.beginPath();ctx.moveTo(ox+st[0]*k,oy+st[1]*k);if(st.length<4)ctx.lineTo(ox+st[0]*k+.1,oy+st[1]*k);for(let i=2;i<st.length;i+=2)ctx.lineTo(ox+st[i]*k,oy+st[i+1]*k);ctx.stroke()});
+    ph.hidden=S.length>0}
+  const pt=e=>{const r=cv.getBoundingClientRect(),k=sc(),[ox,oy]=off();return[Math.round(Math.min(W,Math.max(0,(e.clientX-r.left-ox)/k))),Math.round(Math.min(H,Math.max(0,(e.clientY-r.top-oy)/k)))]};
+  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur=pt(e);S.push(cur);draw()};
+  cv.onpointermove=e=>{if(!cur)return;const[x,y]=pt(e),n=cur.length;if(Math.hypot(x-cur[n-2],y-cur[n-1])<2)return;cur.push(x,y);draw()};
+  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+  new ResizeObserver(fit).observe(cv);
+  return{clear(){S=[];draw()},get(){return S.length?{s:S}:null}}}
+function bindProfile(){const a=ath(V.aid),q=id=>document.getElementById(id),pad=sigPad(q('p_sig'),a.sig,q('p_sigph'));
+  q('p_sigclr').onclick=()=>pad.clear();
   q('p_dgsel').onchange=e=>{const i=q('p_dg');if(e.target.value==='__other'){i.hidden=false;i.value='';i.focus()}else{i.hidden=true;i.value=e.target.value}};
   if(q('pfback'))q('pfback').onclick=()=>{V.screen=V.pback;V.pback=null;render();scrollTo(0,0)};
   if(q('p_later'))q('p_later').onclick=()=>{(V.skipProf=V.skipProf||{})[a.id]=true;V.screen='athlete';render();scrollTo(0,0)};
   q('p_save').onclick=()=>{const v=id=>q(id).value.trim(),art=v('p_art'),von=v('p_von'),bis=v('p_bis');
     const err=m=>{q('p_err').textContent=m;q('p_err').scrollIntoView({block:'center',behavior:'smooth'})};
-    const d={dg:v('p_dg'),pk:v('p_pk').toUpperCase().replace(/\s+/g,''),tel:v('p_tel'),einheit:v('p_einheit'),ort:v('p_ort')};
+    const d={dg:v('p_dg'),pk:v('p_pk').toUpperCase().replace(/\s+/g,''),tel:v('p_tel'),einheit:v('p_einheit'),ort:v('p_ort'),sig:pad.get()};
     if(!d.dg)return err('Bitte deinen Dienstgrad auswählen.');
     if(!d.pk)return err('Bitte deine Personenkennziffer eintragen.');
     if(!/^\d{6}-[A-Z]-\d{5}$/.test(d.pk)&&V.pkWarn!==d.pk){V.pkWarn=d.pk;return err('Bitte die Personenkennziffer prüfen, normalerweise sieht sie so aus: 123456-A-12345. Wenn sie trotzdem stimmt, nochmal auf „Speichern“ tippen.')}
@@ -1108,5 +1147,6 @@ function render(){
 <script src="config.js"></script>
 <script src="server.js"></script>
 <script src="push.js"></script>
+<script src="bwpdf.js"></script>
 </body>
 </html>
