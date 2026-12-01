@@ -99,7 +99,8 @@ function leaveFile(l) {
 function leaveMailText(l) {
   const a = ath(l.aid), me = V.role !== 'trainer';
   const subject = `Urlaubsantrag ${full(a)}, ${LTYPES[l.type].t}, ${rangeShort(l.from, l.to)}`;
-  const body = `Guten Tag,\n\nanbei ${me ? 'mein' : 'der'} vom Bundestrainer genehmigte${me ? 'r' : ''} Urlaubsantrag${me ? '' : ' von ' + full(a)} (${LTYPES[l.type].t}, ${rangeLong(l.from, l.to)}, ${l.days} ${l.type === 'sonder_ohne' ? 'Kalendertage' : l.days == 1 ? 'Arbeitstag' : 'Arbeitstage'}) als PDF (Formular Bw-2050).\n\nMit freundlichen Grüßen\n${me ? full(a) : ''}`;
+  const body = me ? `Hallo,\n\nim Anhang finden Sie meinen Urlaubsantrag.\n\nEs ist mit dem Bundestrainer abgeklärt.\n\nLiebe Grüße\n${full(a)}`
+    : `Hallo,\n\nim Anhang finden Sie den Urlaubsantrag von ${full(a)}.\n\nEr ist mit mir als Bundestrainer abgeklärt.\n\nLiebe Grüße`;
   return { subject, body: body.trim() };
 }
 const leaveCanShare = f => !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
