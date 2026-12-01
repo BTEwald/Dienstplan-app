@@ -799,8 +799,11 @@ function trainerLeave(){const open=S.leaves.filter(l=>l.status==='beantragt'),re
   <div class="mute" style="font-size:12px;margin-top:6px">Tage Erholungsurlaub im Jahr. „Beantragt“ = noch nicht genehmigt. Nur zur Übersicht, ohne Grenze.</div>
   <h3 style="margin-top:18px">Genehmigte Anträge gehen an</h3>
   <input id="umail" type="email" value="${esc(S.urlaubMail||'')}" placeholder="E-Mail-Adresse der Dienststelle" style="width:100%">
-  <div class="mute" style="font-size:12px;margin-top:6px">Steht bei „Per E-Mail senden“ als Empfänger in der Mail der Sportler.</div></div></div>`}
-function bindTrainerLeave(){bindLeaveCards();const m=$('#umail');m.onchange=()=>{S.urlaubMail=m.value.trim();save()}}
+  <label class="f" style="font-size:13px;margin-top:8px">Kopie (CC) an</label>
+  <input id="ucc" type="email" value="${esc(S.urlaubCc||'')}" placeholder="z. B. deine E-Mail-Adresse" style="width:100%">
+  <div class="mute" style="font-size:12px;margin-top:6px">Steht bei „Per E-Mail senden“ als Empfänger bzw. Kopie in der Mail der Sportler.</div></div></div>`}
+function bindTrainerLeave(){bindLeaveCards();
+  [['umail','urlaubMail'],['ucc','urlaubCc']].forEach(([id,k])=>{const m=$('#'+id);m.onchange=()=>{S[k]=m.value.trim();save()}})}
 // Sportler: eigene Anträge
 function athleteLeave(){const a=ath(V.aid),y=V.month.slice(0,4),k=konto(a,y),mine=leaveSort(S.leaves.filter(l=>l.aid===a.id));
   return`<div class="row"><div><h2>Dein Urlaub</h2><div class="mute">Erholungsurlaub ${y}</div></div><span class="spacer"></span><button class="primary big" id="lnew">+ Urlaub beantragen</button></div>
@@ -899,15 +902,15 @@ function leaveView(){const l=leaveById(V.lid),a=ath(l.aid),tr=V.role==='trainer'
   return`<button class="back" id="lvback">← Zurück</button>
   <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}</h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050, automatisch ausgefüllt</div></div><span class="spacer"></span>${lpill(l.status)}</div>
   ${can?`<div class="row lvact" style="margin-top:10px"><button class="primary" id="lmail">📧 Per E-Mail senden</button><button id="lpdf">PDF speichern</button></div>
-  ${S.urlaubMail?`<div class="card lvto"><span class="mute">Geht an:</span> <b>${esc(S.urlaubMail)}</b> <button id="lcopy">Adresse kopieren</button></div>`:''}
-  <div class="mute" style="font-size:12.5px;margin-top:6px">${tr?'':'Der Bundestrainer hat zugestimmt. '}„Per E-Mail senden“ hängt die PDF direkt an eine Mail an.${S.urlaubMail?' Am Handy trägt das Teilen-Menü die Adresse nicht selbst ein: Sie ist beim Tippen schon kopiert, in der Mail bei „An:“ einfach einfügen.':' Die Empfänger-Adresse trägst du selbst ein.'} Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>
+  ${S.urlaubMail?`<div class="card lvto"><div><span class="mute">Geht an:</span> <b>${esc(S.urlaubMail)}</b>${S.urlaubCc?`<br><span class="mute">Kopie (CC):</span> <b>${esc(S.urlaubCc)}</b>`:''}</div><button id="lcopy">${S.urlaubCc?'Adressen':'Adresse'} kopieren</button></div>`:''}
+  <div class="mute" style="font-size:12.5px;margin-top:6px">${tr?'':'Der Bundestrainer hat zugestimmt. '}„Per E-Mail senden“ hängt die PDF direkt an eine Mail an. ${!S.urlaubMail?'Die Empfänger-Adresse trägst du selbst ein.':S.urlaubCc?'Am PC stehen Empfänger und Kopie schon in der Mail. Am Handy trägt das Teilen-Menü die Adressen nicht selbst ein: Beide sind beim Tippen schon kopiert, in der Mail bei „An:“ einfach einsetzen.':'Am Handy trägt das Teilen-Menü die Adresse nicht selbst ein: Sie ist beim Tippen schon kopiert, in der Mail bei „An:“ einfach einsetzen.'} Genehmigt/Abgelehnt, Sichtvermerke und Unterschrift des Vorgesetzten trägt die Bundeswehr ein.</div>
   ${!a.sig?`<div class="miss">${tr?`${esc(a.vorname)} hat noch nicht unterschrieben (geht im Profil), deshalb steht nur der Name im Formular.`:'Du hast noch nicht unterschrieben: unter „Profil“ einmal unterschreiben, dann steht deine Unterschrift automatisch im Formular.'}</div>`:''}`
   :`<div class="banner k-frei" style="margin-top:10px">Sobald der Bundestrainer zugestimmt hat, kannst du den Antrag hier als PDF speichern und per E-Mail verschicken.</div>`}
   ${bwForm(l)}`}
 function bindLeaveView(){$('#lvback').onclick=()=>{V.screen=V.back||(V.role==='trainer'?'leave':'athlete');render();scrollTo(0,0)};
   const p=$('#lpdf');if(p)p.onclick=()=>leaveSave(leaveById(V.lid));
   const m=$('#lmail');if(m)m.onclick=()=>leaveMail(leaveById(V.lid));
-  const c=$('#lcopy');if(c)c.onclick=()=>{copyText(S.urlaubMail);c.textContent='✓ Kopiert';setTimeout(()=>c.textContent='Adresse kopieren',1800)}}
+  const c=$('#lcopy');if(c)c.onclick=()=>{const t=c.textContent;copyText(leaveMailText(leaveById(V.lid)).all);c.textContent='✓ Kopiert';setTimeout(()=>c.textContent=t,1800)}}
 
 // ---------- Zimmer ----------
 const person=id=>ath(id)||S.guests.find(g=>g.id===id);

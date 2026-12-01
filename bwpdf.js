@@ -101,7 +101,8 @@ function leaveMailText(l) {
   const subject = `Urlaubsantrag ${full(a)}, ${LTYPES[l.type].t}, ${rangeShort(l.from, l.to)}`;
   const body = me ? `Hallo,\n\nim Anhang finden Sie meinen Urlaubsantrag.\n\nEs ist mit dem Bundestrainer abgeklärt.\n\nLiebe Grüße\n${full(a)}`
     : `Hallo,\n\nim Anhang finden Sie den Urlaubsantrag von ${full(a)}.\n\nEr ist mit mir als Bundestrainer abgeklärt.\n\nLiebe Grüße`;
-  return { to: (S.urlaubMail || '').trim(), subject, body: body.trim() };
+  const to = (S.urlaubMail || '').trim(), cc = (S.urlaubCc || '').trim();
+  return { to, cc, all: [to, cc].filter(Boolean).join(', '), subject, body: body.trim() };
 }
 const leaveCanShare = f => !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
 function leaveDownload(f) {
@@ -125,12 +126,12 @@ function leaveSave(l) {
 function leaveMail(l) {
   try {
     const f = leaveFile(l), m = leaveMailText(l);
-    if (m.to) copyText(m.to); // Teilen-Menü kann keinen Empfänger setzen → Adresse liegt zum Einfügen bereit
+    if (m.all) copyText(m.all); // Teilen-Menü kann weder Empfänger noch CC setzen → beide Adressen liegen zum Einsetzen bereit
     if (leaveCanShare(f)) return navigator.share({ files: [f], title: m.subject, text: m.body }).catch(leaveShareErr);
     leaveDownload(f);
     setTimeout(() => {
-      alert(`Die PDF „${f.name}“ ist jetzt in deinen Downloads.\n\nGleich öffnet sich dein Mail-Programm mit Betreff und Text. ${m.to ? 'Empfänger ist schon eingetragen. ' : 'Bitte trag die Empfänger-Adresse ein und '}${m.to ? 'Bitte häng' : 'häng'} die PDF an (Büroklammer).`);
-      location.href = `mailto:${encodeURIComponent(m.to).replace(/%40/g, '@')}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+      alert(`Die PDF „${f.name}“ ist jetzt in deinen Downloads.\n\nGleich öffnet sich dein Mail-Programm mit Betreff und Text. ${m.to ? `Empfänger${m.cc ? ' und Kopie (CC) sind' : ' ist'} schon eingetragen. ` : 'Bitte trag die Empfänger-Adresse ein und '}${m.to ? 'Bitte häng' : 'häng'} die PDF an (Büroklammer).`);
+      location.href = `mailto:${encodeURIComponent(m.to).replace(/%40/g, '@')}?${m.cc ? `cc=${encodeURIComponent(m.cc).replace(/%40/g, '@')}&` : ''}subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
     }, 400);
   } catch (e) { leaveShareErr(e) }
 }
