@@ -920,6 +920,11 @@ function bwForm(l){const P=v=>v/BW_W*100;
   return`<div class="bw"><img src="data:image/jpeg;base64,${BW_BG}" alt="Formular Bw-2050">${h}</div>`}
 const leaveDone=l=>['genehmigt','weitergeleitet'].includes(l.status);
 function leaveView(){const l=leaveById(V.lid),a=ath(l.aid),tr=V.role==='trainer',can=tr||leaveDone(l);
+  if(RO())return`<button class="back" id="lvback">← Zurück</button>
+  <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}<span class="ro">Nur ansehen</span></h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050</div></div><span class="spacer"></span>${lpill(l.status)}</div>
+  <div class="row lvact" style="margin-top:10px"><button class="primary" id="lpdf">PDF speichern</button></div>
+  <div class="mute" style="font-size:12.5px;margin-top:6px">So sieht der Antrag als PDF aus. Verschicken macht der Sportler oder der Bundestrainer.</div>
+  ${bwForm(l)}`;
   return`<button class="back" id="lvback">← Zurück</button>
   <div class="row"><div><h2>Urlaubsantrag ${esc(full(a))}</h2><div class="mute">${esc(LTYPES[l.type].t)} · ${rangeLong(l.from,l.to)} · Formular Bw-2050, automatisch ausgefüllt</div></div><span class="spacer"></span>${lpill(l.status)}</div>
   ${can?`<div class="row lvact" style="margin-top:10px"><button class="primary" id="lmail">📧 Per E-Mail senden</button><button id="lpdf">PDF speichern</button></div>
@@ -1185,7 +1190,8 @@ const RO=()=>typeof ME!=='undefined'&&!!ME&&ME.role==='viewer';
 function roStrip(){const app=$('#app');
   app.querySelectorAll('#sendAll,#confAll,#mark,[data-lok],[data-lno],[data-ln],[data-lsent],[data-ldel],[data-res],[data-r],[data-zd],[data-zdy]').forEach(e=>e.remove());
   app.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true);
-  const te=app.querySelector('#toExport');if(te)te.textContent='Formulare ansehen / herunterladen';
+  const te=app.querySelector('#toExport');if(te){const n=S.athletes.filter(a=>['bestaetigt','gesendet'].includes(plan(a.id).status)).length;te.textContent=`Bestätigte Pläne als PDF (${n})`;te.disabled=!n}
+  if(V.screen==='export'){const h=app.querySelector('h2');if(h)h.textContent='Bestätigte Pläne ansehen / herunterladen'}
   const nav=app.querySelector('.nav');
   if(nav&&!app.querySelector('.robar')){const b=document.createElement('div');b.className='banner k-lehrgang robar';b.style.margin='0 0 12px';
     b.innerHTML='<b>Gast-Zugang (nur lesen):</b> Du siehst alles wie der Bundestrainer, kannst aber nichts ändern.';nav.before(b)}}
@@ -1194,8 +1200,11 @@ function viewerPlan(){const a=ath(V.aid),p=plan(a.id),cms=allComments(p),d=(k,t)
   <div class="row"><div><h2>${esc(full(a))}<span class="ro">Nur ansehen</span></h2><div class="mute">${esc(a.sport)} · ${MONTHS.find(m=>m[0]===V.month)[1]}</div></div>${pill(p.status)}</div>
   <div class="layout"><div>${calendar(a.id)}</div><div class="card side">
     <h3>Kommentare</h3>${cms.length?cms.map(c=>commentHTML(c,true,true)).join(''):'<p class="mute">Keine Kommentare in diesem Monat.</p>'}
-    <h3 style="margin-top:16px">Daten fürs Formular</h3><dl class="vdl">${d('dg','Dienstgrad')}${d('pk','Personenkennziffer')}${d('bwstatus','Status')}${d('tel','Handy')}${d('email','E-Mail')}</dl></div></div>`}
-function bindViewerPlan(){$('#back').onclick=()=>{V.screen='overview';V.sel.clear();render();scrollTo(0,0)}}
+    <h3 style="margin-top:16px">Daten fürs Formular</h3><dl class="vdl">${d('dg','Dienstgrad')}${d('pk','Personenkennziffer')}${d('bwstatus','Status')}${d('tel','Handy')}${d('email','E-Mail')}</dl></div></div>
+  <div class="card" style="margin-top:14px"><div class="row"><div><h3 style="margin:0">So sieht der Plan als PDF aus</h3><div class="mute" style="font-size:12.5px">${['bestaetigt','gesendet'].includes(p.status)?'Bestätigter Stand':'Aktueller Stand, noch nicht vom Bundestrainer bestätigt'}</div></div><span class="spacer"></span><button class="primary" id="vpdf">PDF herunterladen</button></div>
+  <div class="mute" style="font-size:12.5px;margin-top:6px">Es öffnet sich der Druckdialog → „Als PDF sichern“ wählen.</div></div>
+  <div class="preview">${formHTML(a.id)}</div>`}
+function bindViewerPlan(){$('#back').onclick=()=>{V.screen='overview';V.sel.clear();render();scrollTo(0,0)};$('#vpdf').onclick=()=>exportPdf([V.aid]);fitForm()}
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
