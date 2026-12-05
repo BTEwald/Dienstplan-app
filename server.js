@@ -60,11 +60,12 @@ function snapshot() {
   S.rooms.files.forEach(f => add(s.f, f.id, fileRow(f)));
   SETTINGS.forEach(k => add(s.s, k, S[k]));
   s.feed = S.feed.filter(f => !f.id);
+  if (ME && ME.role === 'physio') { s.ph = {}; (S.physio || []).forEach(x => add(s.ph, x.id, phRow(x))) }
   return s;
 }
 
 // ---------- Speichern ----------
-function save() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 250); setSync('wait'); return true }
+function save() { if (ME && ME.role === 'viewer') return true; clearTimeout(syncTimer); syncTimer = setTimeout(sync, 250); setSync('wait'); return true }
 
 async function sync() {
   syncTimer = null;
@@ -154,6 +155,12 @@ async function push(prev, next) {
       await ok(SB.from('settings').upsert({ key: k, value: next.s[k].row ?? null }, { onConflict: 'key' }));
   }
 
+  // Physio-Termine (nur der Physio schreibt direkt; Sportler buchen über physio_book)
+  if (ME.role === 'physio' && next.ph) {
+    for (const id of changed(prev.ph || {}, next.ph)) await ok(SB.from('physio_slots').upsert(next.ph[id].row, { onConflict: 'id' }));
+    for (const id of removed(prev.ph || {}, next.ph)) await ok(SB.from('physio_slots').delete().eq('id', id));
+  }
+
   // Letzte Aktivität
   for (const f of next.feed) {
     f.id = uid();
@@ -169,7 +176,7 @@ async function loadAll() {
   const me = mem.find(r => r.user_id === user.id);
   if (!me) throw Object.assign(new Error('kein Mitglied'), { code: 'NOMEMBER' });
   ME = { id: me.id, role: me.role, vorname: me.vorname, name: me.name, email: user.email };
-  const T = me.role === 'trainer';
+  const T = me.role === 'trainer', SEE = T || me.role === 'viewer';
 
   const [team, plans, comments, leaves, rooms, settings, feed] = await Promise.all([
     ok(SB.rpc('team_names')),
@@ -178,10 +185,10 @@ async function loadAll() {
     ok(SB.from('leaves').select('*').order('created_at', { ascending: false })),
     ok(SB.from('rooms').select('*').order('week_start')),
     ok(SB.from('settings').select('*')),
-    T ? ok(SB.from('feed').select('*').order('created_at', { ascending: false }).limit(30)) : Promise.resolve([]),
+    SEE ? ok(SB.from('feed').select('*').order('created_at', { ascending: false }).limit(30)) : Promise.resolve([]),
   ]);
 
-  const full = mem.filter(r => r.role !== 'trainer').map(fromMember);
+  const full = mem.filter(r => r.role === 'athlete' || r.role === 'guest').map(fromMember);
   const guests = team.filter(r => r.role === 'guest').map(r => full.find(x => x.id === r.id) ||
     { id: r.id, vorname: r.vorname, name: r.name, guest: true });
 
@@ -190,6 +197,8 @@ async function loadAll() {
     guests,
     plans: {}, leaves: [], feed: feed.map(f => ({ id: f.id, t: f.t, txt: f.txt })),
     rooms: { members: team.filter(r => r.room_member).map(r => r.id), files: [] },
+    names: Object.fromEntries(team.map(r => [r.id, r])),   // alle Namen + Rolle (für die Physio-Termine)
+    physio: await loadPhysio(),
   };
   PID = {};
   plans.forEach(r => {
@@ -281,8 +290,10 @@ function loginView(msg) {
 }
 
 function setRole() {
-  if (ME.role === 'trainer') { if (V.role !== 'trainer') Object.assign(V, { role: 'trainer', screen: 'overview', aid: null }) }
-  else Object.assign(V, { role: ME.role === 'guest' ? 'guest' : 'athlete', aid: ME.id, screen: V.screen === 'lview' ? 'lview' : 'athlete' });
+  if (ME.role === 'trainer' || ME.role === 'viewer') { if (V.role !== 'trainer') Object.assign(V, { role: 'trainer', screen: 'overview', aid: null }) }
+  else if (ME.role === 'physio' || ME.role === 'greco') Object.assign(V, { role: ME.role, aid: ME.id, screen: 'physio' });
+  else if (ME.role === 'guest') Object.assign(V, { role: 'guest', aid: ME.id, screen: 'athlete' });
+  else Object.assign(V, { role: 'athlete', aid: ME.id, screen: V.screen === 'lview' ? 'lview' : 'athlete' });
 }
 
 let booting = false;

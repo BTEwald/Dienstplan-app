@@ -86,12 +86,14 @@ document.getElementById('bell').onclick = () => {
 
 // Hinweis-Leiste unter der Navigation, bis man einschaltet oder „Nicht jetzt“ sagt
 function pushHint() {
-  if (!ME || !['aus', 'homescreen'].includes(PUSH.state) || localStorage.getItem('tp-push-hint')) return;
+  if (!ME || ME.role === 'viewer' || !['aus', 'homescreen'].includes(PUSH.state) || localStorage.getItem('tp-push-hint')) return;
   const app = document.getElementById('app'); if (!app || app.querySelector('.pushhint')) return;
   const T = ME.role === 'trainer';
   const what = T ? 'wenn ein Sportler kommentiert, „passt“ sagt oder Urlaub beantragt'
     : ME.role === 'guest' ? 'wenn eine neue Zimmereinteilung da ist'
-    : 'wenn dein Plan da ist oder dein Urlaub entschieden wurde';
+    : ME.role === 'physio' ? 'wenn ein Sportler einen Termin bucht oder absagt'
+    : ME.role === 'greco' ? 'wenn neue Physio-Termine frei sind oder dein Termin bestätigt wurde'
+    : 'wenn dein Plan da ist, dein Urlaub entschieden wurde oder neue Physio-Termine frei sind';
   const home = PUSH.state === 'homescreen';
   const div = document.createElement('div');
   div.className = 'banner k-training pushhint';
@@ -123,6 +125,7 @@ function pushEvents(prev, next) {
     if (!o ? !T : (T && n.status !== o.status)) ev.push({ type: 'leave', id });
   }
   if (T) for (const id of Object.keys(next.f)) if (!prev.f[id]) ev.push({ type: 'rooms', id });
+  if (ME.role === 'physio' && typeof physioEvents === 'function') ev.push(...physioEvents(prev, next));
   return ev;
 }
 function pushNotify(prev, next) {

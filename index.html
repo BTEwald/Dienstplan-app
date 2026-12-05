@@ -171,6 +171,25 @@ button.okb{color:var(--ok);font-weight:600}
 .sigpad canvas{display:block;width:100%;height:150px;cursor:crosshair}
 .sigpad .base{position:absolute;left:8%;right:8%;bottom:34px;border-top:1px dashed #b9bec6;pointer-events:none}
 .sigpad .ph{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:#8a9099;pointer-events:none}
+.ph-days{display:grid;gap:12px;margin-top:12px}
+.ph-day h3{margin:0 0 8px;font-size:15px}.ph-day .where{font-weight:400;color:var(--mute);font-size:13px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.slot{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-height:74px;background:var(--card)}
+.slot .t{font-weight:700;font-size:15px}.slot .n{font-size:13px}
+.slot.free{border-style:dashed}.slot.free .n{color:var(--mute)}
+.slot.mine{box-shadow:inset 0 0 0 2px var(--accent)}.slot.req{background:var(--c-urlaub)}.slot.ok{background:var(--c-training)}
+.slot button{margin-top:auto;padding:5px 8px;font-size:13px}
+.slot .two{display:flex;gap:6px;margin-top:auto}.slot .two button{flex:1;margin:0}
+.gtag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:999px;background:var(--c-reg);vertical-align:1px}
+.newwin .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.newwin label{display:block;font-size:12.5px;color:var(--mute);margin:0 0 3px}.newwin .grid+label{margin-top:10px}
+.newwin input,.newwin select{width:100%}
+.req-list{display:grid;gap:8px;margin-top:10px}
+.req-item{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+.ro{display:inline-block;margin-left:8px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--c-lehrgang);vertical-align:3px}
+.vdl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px;margin:6px 0 0}.vdl dt{color:var(--mute)}.vdl dd{margin:0;overflow-wrap:anywhere}
+body.only-physio header label.in{display:none!important}
+@media (max-width:700px){.newwin .grid{grid-template-columns:1fr 1fr}.slots{grid-template-columns:1fr 1fr}}
 .lvto{margin-top:10px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:14px}.lvto b{overflow-wrap:anywhere}.lvto button{margin-left:auto}
 .bw .sig{position:absolute;overflow:visible}
 .lform details{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
@@ -396,7 +415,7 @@ function event(txt){S.feed.unshift({t:now(),txt});S.feed=S.feed.slice(0,30)}
 // ---------- Kopfzeile ----------
 function header(){
   $('#month').innerHTML=MONTHS.map(([v,t])=>`<option value="${v}" ${v===V.month?'selected':''}>${t}</option>`).join('');
-  if(typeof ME!=='undefined'&&ME)$('#who').textContent=`${ME.vorname} ${ME.name}`.trim()+(ME.role==='trainer'?' · Bundestrainer':'');
+  if(typeof ME!=='undefined'&&ME)$('#who').textContent=`${ME.vorname} ${ME.name}`.trim()+({trainer:' · Bundestrainer',viewer:' · Gast (nur lesen)',physio:' · Physio'}[ME.role]||'');
 }
 $('#month').onchange=e=>{V.month=e.target.value;V.sel.clear();V.fillMsg='';render()};
 
@@ -425,12 +444,12 @@ const pill=st=>`<span class="pill st-${st}">${STATUS[st].t}</span>`;
 
 // ---------- Kommentare ----------
 const allComments=p=>Object.entries(p.comments).flatMap(([d,l])=>l.map((c,i)=>({...c,d,i}))).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
-function commentHTML(c,trainer){
+function commentHTML(c,trainer,ro){
   const cls={offen:'',umgesetzt:'done',abgelehnt:'no'}[c.state];
   const lab={offen:'offen',umgesetzt:'✓ umgesetzt',abgelehnt:'✗ abgelehnt'}[c.state];
   return`<div class="cmt ${cls}"><div class="meta">${DOW[dow(c.d)]} ${fmt(c.d)} · ${trainer?esc(full(ath(c.by)))+' · ':''}${esc(c.ts)} · <b>${lab}</b></div>${esc(c.text)}
    ${c.reply?`<div class="reply"><b>Bundestrainer:</b> ${esc(c.reply)}</div>`:''}
-   ${trainer&&c.state==='offen'?`<input data-r="${c.d}|${c.i}" placeholder="Antwort an Sportler (optional)" style="width:100%;margin-top:6px">
+   ${trainer&&!ro&&c.state==='offen'?`<input data-r="${c.d}|${c.i}" placeholder="Antwort an Sportler (optional)" style="width:100%;margin-top:6px">
      <div class="row" style="margin-top:6px;gap:6px"><button class="okb" data-res="${c.d}|${c.i}|umgesetzt">✓ Umgesetzt</button><button data-res="${c.d}|${c.i}|abgelehnt">✗ Ablehnen</button>
      <span class="spacer"></span><button class="back" data-go="${c.d}" style="margin:0">Tag öffnen →</button></div>`:''}</div>`}
 
@@ -744,11 +763,13 @@ const leaveSort=list=>[...list].sort((x,y)=>x.from<y.from?1:-1);
 function trainerNav(){const n=S.leaves.filter(l=>l.status==='beantragt').length;
   return`<div class="nav"><button data-nav="overview" class="${V.screen==='overview'?'on':''}">Dienstpläne</button>
   <button data-nav="leave" class="${V.screen==='leave'?'on':''}">Urlaubsanträge${n?`<span class="cnt">${n}</span>`:''}</button>
-  <button data-nav="rooms" class="${V.screen==='rooms'?'on':''}">Zimmer</button></div>`}
+  <button data-nav="rooms" class="${V.screen==='rooms'?'on':''}">Zimmer</button>
+  <button data-nav="physio" class="${V.screen==='physio'?'on':''}">Physio</button></div>`}
 function athleteNav(){const n=S.leaves.filter(l=>l.aid===V.aid&&l.status==='beantragt').length;
-  return`<div class="nav"><button data-anav="plan" class="${!['urlaub','zimmer','profil'].includes(V.atab)?'on':''}">Dienstplan</button>
+  return`<div class="nav"><button data-anav="plan" class="${!['urlaub','zimmer','profil','physio'].includes(V.atab)?'on':''}">Dienstplan</button>
   <button data-anav="urlaub" class="${V.atab==='urlaub'?'on':''}">Urlaub${n?` <span class="mute">(${n} offen)</span>`:''}</button>
   ${isRoomMember(V.aid)?`<button data-anav="zimmer" class="${V.atab==='zimmer'?'on':''}">Zimmer</button>`:''}
+  <button data-anav="physio" class="${V.atab==='physio'?'on':''}">Physio</button>
   <button data-anav="profil" class="${V.atab==='profil'?'on':''}">Profil${profMissing(ath(V.aid)).length?'<span class="cnt">!</span>':''}</button></div>`}
 function bindNav(){
   document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{V.screen=b.dataset.nav;V.sel.clear();render();scrollTo(0,0)});
@@ -1133,7 +1154,9 @@ function bindTeam(){
 function render(){
   if(!S)return;
   header();const app=$('#app');
+  document.body.classList.toggle('only-physio',['physio','greco'].includes(V.role));
   if(V.screen==='lview'&&leaveById(V.lid)){app.innerHTML=leaveView();bindLeaveView()}
+  else if(V.role==='physio'||V.role==='greco'){app.innerHTML=physioScreen();bindPhysio()}
   else if(V.role==='guest'){app.innerHTML=roomsView();bindRooms()}
   else if(V.role==='athlete'){
     const okMsg=V.profMsg?'<div class="banner k-training" style="margin:0 0 12px">✓ Deine Daten sind gespeichert. Ändern kannst du sie jederzeit unter „Profil“.</div>':'';V.profMsg=false;
@@ -1143,20 +1166,42 @@ function render(){
     else if(V.atab==='profil'){app.innerHTML=athleteNav()+okMsg+profileView();bindProfile()}
     else if(V.atab==='zimmer'&&isRoomMember(V.aid)){app.innerHTML=athleteNav()+okMsg+roomsView();bindRooms()}
     else if(V.atab==='urlaub'){app.innerHTML=athleteNav()+okMsg+athleteLeave();bindAthleteLeave()}
+    else if(V.atab==='physio'){app.innerHTML=athleteNav()+okMsg+athletePhysio();bindPhysio()}
     else{app.innerHTML=athleteNav()+okMsg+athleteView();bindAthlete()}}
+  else if(V.screen==='edit'&&RO()){app.innerHTML=viewerPlan();bindViewerPlan()}
   else if(V.screen==='edit'){app.innerHTML=trainerEdit();bindEdit();bindFill()}
   else if(V.screen==='export'){app.innerHTML=exportView();bindExport();fitForm()}
   else if(V.screen==='leave'){app.innerHTML=trainerLeave();bindTrainerLeave()}
+  else if(V.screen==='rooms'&&RO()){app.innerHTML=trainerNav()+roomsView();bindRooms()}
   else if(V.screen==='rooms'){app.innerHTML=trainerRooms();bindRooms()}
+  else if(V.screen==='physio'){app.innerHTML=physioOverview();bindPhysio()}
   else{V.screen='overview';app.innerHTML=trainerNav()+overviewScreen();bindOverview();bindTeam()}
   bindNav();
+  if(RO())roStrip();
   if(typeof pushHint==='function')pushHint();
 }
+// ---------- Greco-Trainer: sieht alles wie der Bundestrainer, ändert nichts ----------
+const RO=()=>typeof ME!=='undefined'&&!!ME&&ME.role==='viewer';
+function roStrip(){const app=$('#app');
+  app.querySelectorAll('#sendAll,#confAll,#mark,[data-lok],[data-lno],[data-ln],[data-lsent],[data-ldel],[data-res],[data-r],[data-zd],[data-zdy]').forEach(e=>e.remove());
+  app.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true);
+  const te=app.querySelector('#toExport');if(te)te.textContent='Formulare ansehen / herunterladen';
+  const nav=app.querySelector('.nav');
+  if(nav&&!app.querySelector('.robar')){const b=document.createElement('div');b.className='banner k-lehrgang robar';b.style.margin='0 0 12px';
+    b.innerHTML='<b>Gast-Zugang (nur lesen):</b> Du siehst alles wie der Bundestrainer, kannst aber nichts ändern.';nav.before(b)}}
+function viewerPlan(){const a=ath(V.aid),p=plan(a.id),cms=allComments(p),d=(k,t)=>`<dt>${t}</dt><dd>${esc(a[k]||'–')}</dd>`;
+  return`<button class="back" id="back">← Alle Sportler</button>
+  <div class="row"><div><h2>${esc(full(a))}<span class="ro">Nur ansehen</span></h2><div class="mute">${esc(a.sport)} · ${MONTHS.find(m=>m[0]===V.month)[1]}</div></div>${pill(p.status)}</div>
+  <div class="layout"><div>${calendar(a.id)}</div><div class="card side">
+    <h3>Kommentare</h3>${cms.length?cms.map(c=>commentHTML(c,true,true)).join(''):'<p class="mute">Keine Kommentare in diesem Monat.</p>'}
+    <h3 style="margin-top:16px">Daten fürs Formular</h3><dl class="vdl">${d('dg','Dienstgrad')}${d('pk','Personenkennziffer')}${d('bwstatus','Status')}${d('tel','Handy')}${d('email','E-Mail')}</dl></div></div>`}
+function bindViewerPlan(){$('#back').onclick=()=>{V.screen='overview';V.sel.clear();render();scrollTo(0,0)}}
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="server.js"></script>
 <script src="push.js"></script>
 <script src="bwpdf.js"></script>
+<script src="physio.js"></script>
 </body>
 </html>

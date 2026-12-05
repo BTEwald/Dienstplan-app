@@ -80,11 +80,34 @@ async function keys() {
 }
 const trainers = async () => (await must(db.from('members').select('id').eq('role', 'trainer').eq('active', true))).map((r) => r.id);
 const one = (t, id) => must(db.from(t).select('*').eq('id', id).maybeSingle());
+const byRole = async (roles) => (await must(db.from('members').select('id').in('role', roles).eq('active', true))).map((r) => r.id);
+const UUID = /^[0-9a-f-]{36}$/, okDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')), okT = (t) => /^\d\d:\d\d$/.test(String(t || ''));
+const dd = (d) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(d + 'T12:00:00Z').getUTCDay()]} ${dm(d)}`;
+
+// Physio-Termine: Physio trägt ein / bestätigt / sagt ab, Sportler (auch Greco) buchen / sagen ab
+async function physioMessage(ev, me) {
+  const P = me.role === 'physio', A = ['athlete', 'greco'].includes(me.role);
+  if (ev.type === 'physio_new' && P && okDay(ev.day) && okT(ev.from) && okT(ev.to))
+    return { key: `physio_new:${ev.day}:${ev.from}`, to: await byRole(['athlete', 'greco']), msg: { title: 'Neue Physio-Termine',
+      body: `${dd(ev.day)}, ${ev.from}–${ev.to} Uhr. Jetzt in der App buchen.` } };
+  if ((ev.type === 'physio_ok' || ev.type === 'physio_no') && P && okDay(ev.day) && okT(ev.from) && UUID.test(String(ev.member || '')))
+    return { key: `${ev.type}:${ev.member}:${ev.day}:${ev.from}`, to: [ev.member], msg: { title: 'Dein Physio-Termin',
+      body: ev.type === 'physio_ok' ? `${dd(ev.day)}, ${ev.from} Uhr ist bestätigt ✓` : `${dd(ev.day)}, ${ev.from} Uhr wurde abgesagt.` } };
+  if (ev.type === 'physio_book' && A && UUID.test(String(ev.id || ''))) {
+    const s = await one('physio_slots', ev.id);
+    if (!s || s.member_id !== me.id || s.status !== 'angefragt') return null;
+    return { key: `physio_book:${s.id}:${me.id}`, to: await byRole(['physio']), msg: { title: 'Neue Physio-Anfrage', body: `${full(me)}: ${dd(s.day)}, ${s.t_from} Uhr` } };
+  }
+  if (ev.type === 'physio_cancel' && A && okDay(ev.day) && okT(ev.from))
+    return { key: `physio_cancel:${me.id}:${ev.day}:${ev.from}`, to: await byRole(['physio']), msg: { title: 'Physio-Termin abgesagt', body: `${full(me)}: ${dd(ev.day)}, ${ev.from} Uhr` } };
+  return null;
+}
 
 // Was ist passiert, stimmt das, und wer soll es erfahren?
 async function message(ev, me) {
+  if (String(ev.type || '').startsWith('physio')) return physioMessage(ev, me);
   const T = me.role === 'trainer', id = String(ev.id || '');
-  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!UUID.test(id)) return null;
   if (ev.type === 'plan' && T) {
     const p = await one('plans', id); if (!p) return null;
     const ch = !!(p.data && p.data.changed);
