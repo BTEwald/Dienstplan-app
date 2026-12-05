@@ -1,12 +1,13 @@
 // Trainingsplan-App · Physio-Termine
 // Physio trägt freie Zeit ein (Tag, von–bis, Dauer) → feste Termine. Sportler (auch Greco) buchen, Physio bestätigt.
-// Bundestrainer und Greco-Trainer sehen alles, ändern nichts. Rechte prüft die Datenbank (physio_slots, physio_book).
+// Der Bundestrainer darf alles, was der Physio darf; der Greco-Trainer sieht nur zu. Rechte prüft die Datenbank (physio_slots, physio_book).
 
 const PH_ROLES = ['trainer', 'viewer', 'athlete', 'physio', 'greco'];
 const phT2m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), phM2t = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const phFrom = r => ({ id: r.id, day: r.day, from: r.t_from, to: r.t_to, place: r.place || '', aid: r.member_id || null, status: r.status });
 const phRow = x => ({ id: x.id, day: x.day, t_from: x.from, t_to: x.to, place: x.place || null, member_id: x.aid || null, status: x.status });
 const phBooker = () => ME && ['athlete', 'greco'].includes(ME.role);
+const phAdmin = () => ME && ['physio', 'trainer'].includes(ME.role);   // Termine anlegen, bestätigen, absagen
 const phDayLabel = d => `${['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][dow(d)]}, ${fmt(d)}`;
 const phShort = d => `${DOW[dow(d)]} ${fmt(d)}`;
 function phName(id) {
@@ -24,7 +25,7 @@ async function loadPhysio() {
 
 // ---------- Anzeige ----------
 function phSlot(x) {
-  const mine = phBooker() && x.aid === ME.id, P = ME.role === 'physio';
+  const mine = phBooker() && x.aid === ME.id, P = phAdmin();
   const cls = ['slot', x.aid ? '' : 'free', x.status === 'angefragt' ? 'req' : x.status === 'bestaetigt' ? 'ok' : '', mine ? 'mine' : ''].join(' ');
   let act = '';
   if (phBooker()) {
@@ -44,11 +45,10 @@ function phDays() {
     return `<div class="card ph-day"><h3>${phDayLabel(d)} <span class="where">· ${sl[0].from}–${sl[sl.length - 1].to}${place ? ' · ' + esc(place) : ''}</span></h3><div class="slots">${sl.map(phSlot).join('')}</div></div>`;
   }).join('')}</div>`;
 }
-// Physio
-function physioView() {
+// Physio und Bundestrainer: Formular, offene Anfragen, alle Termine
+function phAdminParts() {
   const req = phOpen(), f = V.phf || (V.phf = { day: '', from: '13:00', to: '16:00', dur: 30, place: '' });
-  return `<h2>Hallo ${esc(ME.vorname)} 👋</h2><div class="mute">Trag ein, wann du frei bist. Die App teilt die Zeit in Termine, die Sportler buchen, du bestätigst.</div>
-  <div class="card newwin" style="margin-top:12px"><h3 style="margin:0 0 10px">Freie Zeit eintragen</h3>
+  return `<div class="card newwin" style="margin-top:12px"><h3 style="margin:0 0 10px">Freie Zeit eintragen</h3>
     <div class="grid"><div><label>Tag</label><input type="date" id="nw_day" value="${f.day}" min="${iso(new Date())}"></div>
     <div><label>Dauer pro Termin</label><select id="nw_dur">${[20, 30, 45, 60].map(m => `<option value="${m}" ${m === +f.dur ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select></div>
     <div><label>von</label><input type="time" id="nw_from" value="${f.from}" step="300"></div><div><label>bis</label><input type="time" id="nw_to" value="${f.to}" step="300"></div></div>
@@ -57,6 +57,9 @@ function physioView() {
     <div class="row" style="margin-top:10px"><button class="primary" id="nw_go">Termine anlegen</button><span class="mute" id="nw_prev" style="font-size:13px"></span></div></div>
   ${req.length ? `<h3 style="margin-top:18px">Anfragen <span class="pill st-beantragt">${req.length}</span></h3><div class="req-list">${req.map(x => `<div class="req-item"><b>${phName(x.aid)}</b><span>${phDayLabel(x.day)} · ${x.from}–${x.to}</span><span class="spacer"></span><button class="primary" data-phok="${x.id}">✓ Bestätigen</button><button data-phno="${x.id}">✗ Absagen</button></div>`).join('')}</div>` : ''}
   <h3 style="margin-top:18px">Alle Termine</h3>${phDays()}`;
+}
+function physioView() {
+  return `<h2>Hallo ${esc(ME.vorname)} 👋</h2><div class="mute">Trag ein, wann du frei bist. Die App teilt die Zeit in Termine, die Sportler buchen, du bestätigst.</div>${phAdminParts()}`;
 }
 // Sportler und Greco-Sportler
 function athletePhysio() {
@@ -67,9 +70,11 @@ function athletePhysio() {
 }
 // Bundestrainer und Greco-Trainer
 function physioOverview() {
+  if (phAdmin()) return trainerNav() + `<h2>Physio-Termine</h2>
+  <div class="mute">Du kannst hier alles, was der Physio kann: freie Zeiten eintragen, Anfragen bestätigen oder absagen, Termine entfernen.</div>${phAdminParts()}`;
   const n = phOpen().length;
-  return trainerNav() + `<h2>Physio-Termine${RO() ? '<span class="ro">Nur ansehen</span>' : ''}</h2>
-  <div class="mute">Alle Buchungen im Überblick${n ? ` · ${n} ${n > 1 ? 'Anfragen warten' : 'Anfrage wartet'} auf den Physio` : ''}. Termine anlegen und bestätigen macht der Physio.</div>${phDays()}`;
+  return trainerNav() + `<h2>Physio-Termine<span class="ro">Nur ansehen</span></h2>
+  <div class="mute">Alle Buchungen im Überblick${n ? ` · ${n} ${n > 1 ? 'Anfragen warten' : 'Anfrage wartet'} auf den Physio` : ''}.</div>${phDays()}`;
 }
 function physioScreen() { return ME.role === 'physio' ? physioView() : athletePhysio() }
 
@@ -98,8 +103,8 @@ function bindPhysio() {
     catch (e) { console.error(e); alert(phErr(e)) }
     phReload();
   });
-  if (ME.role !== 'physio') return;
-  // Physio: bestätigen, absagen, entfernen (gespeichert über save(); Mitteilungen über pushEvents)
+  if (!phAdmin()) return;
+  // Physio und Bundestrainer: bestätigen, absagen, entfernen (gespeichert über save(); Mitteilungen über pushEvents)
   all('[data-phok]', b => b.onclick = () => { const x = phById(b.dataset.phok); x.status = 'bestaetigt'; save(); render() });
   all('[data-phno]', b => b.onclick = () => {
     const x = phById(b.dataset.phno);
@@ -126,7 +131,7 @@ function bindPhysio() {
   };
 }
 
-// Für pushEvents (push.js): was hat der Physio geändert, wer soll es erfahren?
+// Für pushEvents (push.js): was haben Physio oder Bundestrainer geändert, wer soll es erfahren?
 function physioEvents(prev, next) {
   const ev = [], P = prev.ph || {}, N = next.ph || {}, news = {};
   for (const id of Object.keys(N)) {

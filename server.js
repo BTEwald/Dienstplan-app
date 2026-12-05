@@ -60,7 +60,7 @@ function snapshot() {
   S.rooms.files.forEach(f => add(s.f, f.id, fileRow(f)));
   SETTINGS.forEach(k => add(s.s, k, S[k]));
   s.feed = S.feed.filter(f => !f.id);
-  if (ME && ME.role === 'physio') { s.ph = {}; (S.physio || []).forEach(x => add(s.ph, x.id, phRow(x))) }
+  if (ME && ['physio', 'trainer'].includes(ME.role)) { s.ph = {}; (S.physio || []).forEach(x => add(s.ph, x.id, phRow(x))) }
   return s;
 }
 
@@ -155,8 +155,8 @@ async function push(prev, next) {
       await ok(SB.from('settings').upsert({ key: k, value: next.s[k].row ?? null }, { onConflict: 'key' }));
   }
 
-  // Physio-Termine (nur der Physio schreibt direkt; Sportler buchen über physio_book)
-  if (ME.role === 'physio' && next.ph) {
+  // Physio-Termine (Physio und Bundestrainer schreiben direkt; Sportler buchen über physio_book)
+  if (['physio', 'trainer'].includes(ME.role) && next.ph) {
     for (const id of changed(prev.ph || {}, next.ph)) await ok(SB.from('physio_slots').upsert(next.ph[id].row, { onConflict: 'id' }));
     for (const id of removed(prev.ph || {}, next.ph)) await ok(SB.from('physio_slots').delete().eq('id', id));
   }

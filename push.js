@@ -125,7 +125,7 @@ function pushEvents(prev, next) {
     if (!o ? !T : (T && n.status !== o.status)) ev.push({ type: 'leave', id });
   }
   if (T) for (const id of Object.keys(next.f)) if (!prev.f[id]) ev.push({ type: 'rooms', id });
-  if (ME.role === 'physio' && typeof physioEvents === 'function') ev.push(...physioEvents(prev, next));
+  if (['physio', 'trainer'].includes(ME.role) && typeof physioEvents === 'function') ev.push(...physioEvents(prev, next));
   return ev;
 }
 function pushNotify(prev, next) {

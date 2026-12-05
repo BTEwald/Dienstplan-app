@@ -84,9 +84,9 @@ const byRole = async (roles) => (await must(db.from('members').select('id').in('
 const UUID = /^[0-9a-f-]{36}$/, okDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')), okT = (t) => /^\d\d:\d\d$/.test(String(t || ''));
 const dd = (d) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(d + 'T12:00:00Z').getUTCDay()]} ${dm(d)}`;
 
-// Physio-Termine: Physio trägt ein / bestätigt / sagt ab, Sportler (auch Greco) buchen / sagen ab
+// Physio-Termine: Physio oder Bundestrainer tragen ein / bestätigen / sagen ab, Sportler (auch Greco) buchen / sagen ab
 async function physioMessage(ev, me) {
-  const P = me.role === 'physio', A = ['athlete', 'greco'].includes(me.role);
+  const P = ['physio', 'trainer'].includes(me.role), A = ['athlete', 'greco'].includes(me.role);
   if (ev.type === 'physio_new' && P && okDay(ev.day) && okT(ev.from) && okT(ev.to))
     return { key: `physio_new:${ev.day}:${ev.from}`, to: await byRole(['athlete', 'greco']), msg: { title: 'Neue Physio-Termine',
       body: `${dd(ev.day)}, ${ev.from}–${ev.to} Uhr. Jetzt in der App buchen.` } };
